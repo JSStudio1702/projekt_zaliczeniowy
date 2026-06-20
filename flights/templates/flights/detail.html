@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Szczegóły Lotu - {{ flight.title }}</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+    <style>
+        .font-monospace {
+            font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace !important;
+        }
+        @media (min-width: 992px) {
+            .col-custom-stats {
+                flex: 0 0 20%;
+                max-width: 20%;
+            }
+            .col-custom-map {
+                flex: 0 0 80%;
+                max-width: 80%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="container-fluid py-4">
+
+<div class="d-flex justify-content-between align-items-center mb-4 bg-white p-3 rounded shadow-sm">
+        
+        <div style="flex: 1; text-align: left;">
+            <a href="/flights/list/" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+                <i class="bi bi-arrow-left"></i> Powrót do listy lotów
+            </a>
+        </div>
+
+        <div style="flex: 2; text-align: center;">
+            <h4 class="mb-0 text-dark fw-bold text-uppercase tracking-wide" style="font-size: 1.15rem; letter-spacing: 0.5px;">
+                <i class="bi bi-airplane text-secondary me-2"></i> Dane lotu: {{ flight.title }}
+            </h4>
+        </div>
+
+        <div style="flex: 1; text-align: right;">
+            <a href="{{ flight.csv_file.url }}" download class="btn btn-dark d-inline-flex align-items-center gap-2">
+                <i class="bi bi-download"></i> Pobierz plik CSV
+            </a>
+        </div>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+        
+        <div class="col-12 col-md-3 col-custom-stats">
+            <div class="table-responsive shadow-sm rounded bg-white">
+                <table class="table table-bordered table-hover mb-0 align-middle">
+                    <thead class="table-light text-uppercase text-center small text-muted">
+                        <tr>
+                            <th colspan="2" class="py-2" style="letter-spacing: 0.5px;">Telemetria Lotu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="text-muted small py-2">Dystans:</td>
+                            <td class="text-end font-monospace fw-bold text-dark py-2">
+                                <span id="stat-dist">0</span> <small class="text-muted fw-normal">m</small>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted small py-2">Max Prędkość:</td>
+                            <td class="text-end font-monospace fw-bold text-dark py-2">
+                                <span id="stat-speed">0.0</span> <small class="text-muted fw-normal">km/h</small>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted small py-2">Max Wysokość:</td>
+                            <td class="text-end font-monospace fw-bold text-dark py-2">
+                                <span id="stat-height">0</span> <small class="text-muted fw-normal">m</small>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted small py-2">Czas lotu:</td>
+                            <td class="text-end font-monospace fw-bold text-dark py-2">
+                                <span id="stat-time">0</span> <small class="text-muted fw-normal">s</small>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted small py-2">Status GPS:</td>
+                            <td class="text-end font-monospace fw-bold text-dark py-2">
+                                <span id="stat-gps">-</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted small py-2">Jakość połączenia</td>
+                            <td class="text-end font-monospace fw-bold text-dark py-2">
+                                <span id="stat-signal">-</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-9 col-custom-map">
+            <div class="card shadow-sm h-100 overflow-hidden">
+                <div class="card-body p-0" style="height: 400px;">
+                    <iframe src="{{ map_url }}" width="100%" height="100%" class="border-0 d-block"></iframe>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12">
+            <div class="card shadow-sm p-3">
+                <canvas id="speedChart" style="max-height: 160px;"></canvas>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="card shadow-sm p-3">
+                <canvas id="altitudeChart" style="max-height: 160px;"></canvas>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="card shadow-sm p-3">
+                <canvas id="signalChart" style="max-height: 160px;"></canvas>
+            </div>
+        </div>        
+        <div class="col-12">
+            <div class="card shadow-sm p-3">
+                <canvas id="gpsChart" style="max-height: 160px;"></canvas>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="card shadow-sm p-3">
+                <canvas id="batteryChart" style="max-height: 160px;"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const data = JSON.parse('{{ chart_data_json|safe }}');
+    
+    const fmt = (v, d) => v != null ? v.toFixed(d) : '-';
+    document.getElementById('stat-dist').innerText = fmt(data.summary.total_distance, 1);
+    document.getElementById('stat-speed').innerText = fmt(data.summary.max_speed, 1);
+    document.getElementById('stat-height').innerText = fmt(data.summary.max_height, 1);
+    document.getElementById('stat-time').innerText = fmt(data.summary.total_time, 0);
+    document.getElementById('stat-gps').innerText = data.summary.gps_status;
+    const signalEl = document.getElementById('stat-signal');
+    if (data.summary.signal_status != null) {
+        const pct = typeof data.summary.min_signal === 'number' ? data.summary.min_signal + '% – ' : '';
+        signalEl.innerText = pct + data.summary.signal_status;
+        if (data.summary.signal_class) signalEl.className = data.summary.signal_class + ' fw-bold';
+    }
+
+    const charts = [];
+
+    function createChart(ctxId, label, chartData, color, minMax = {}) {
+        const config = {
+            type: 'line',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: label,
+                    data: chartData,
+                    borderColor: color,
+                    backgroundColor: color.replace('rgb', 'rgba').replace(')', ', 0.1)'),
+                    fill: true,
+                    tension: 0.1,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: { legend: { display: true } },
+                scales: { y: minMax },
+                onHover: (event, chartElement) => {
+                    if (chartElement.length > 0) {
+                        const index = chartElement[0].index;
+                        charts.forEach(c => {
+                            if (c !== chart) {
+                                c.setDatasetVisibility(0, true);
+                                c.tooltip.setActiveElements([{datasetIndex: 0, index: index}], {x: 0, y: 0});
+                                c.update();
+                            }
+                        });
+                    }
+                }
+            }
+        };
+        const chart = new Chart(document.getElementById(ctxId), config);
+        charts.push(chart);
+        return chart;
+    }
+
+    createChart('speedChart', 'Prędkość (km/h)', data.speed, 'rgb(75, 192, 192)');
+    createChart('altitudeChart', 'Wysokość (m)', data.altitude, 'rgb(255, 99, 132)');
+    createChart('signalChart', 'Jakość połączenia: użytkownik - dron (%)', data.signal, 'rgb(255, 159, 64)', { min: 0, max: 100 });
+    createChart('gpsChart', 'Połączone satelity (GPS)', data.gps, 'rgb(153, 102, 255)', { min: 0, max: 35 });
+    createChart('batteryChart', 'Bateria (%)', data.battery, 'rgb(75, 181, 67)', { min: 0, max: 100 });
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyData</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+
+    <style>
+        .font-monospace {
+            font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace !important;
+        }
+        .table-hover tbody tr:hover {
+            background-color: #f8f9fa;
+            cursor: pointer;
+        }
+        .text-truncate-custom {
+            max-width: 250px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+<div class="container py-5">
+
+    <div class="d-flex justify-content-between align-items-center mb-5 bg-white p-4 rounded shadow-sm">
+        <div>
+            <h2 class="fw-bold text-dark mb-1">
+                <i class="bi bi-cpu text-primary me-2"></i>SkyData
+            </h2>
+            <p class="text-muted mb-0 small">Profesjonalny system analizy i wizualizacji logów telemetrycznych DJI</p>
+        </div>
+        <div>
+            <span class="badge bg-dark px-3 py-2 fs-6 shadow-sm">
+                Total Logs: <span class="font-monospace fw-bold">{{ flights|length }}</span>
+            </span>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div class="mb-4">
+        {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
+            <i class="bi bi-{% if message.tags == 'error' %}exclamation-triangle{% else %}check-circle{% endif %} me-2"></i>
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 bg-white">
+                <div class="card-header bg-dark text-white fw-bold py-3">
+                    <i class="bi bi-cloud-upload me-2"></i>Import
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" enctype="multipart/form-data" action="{% url 'upload_flight' %}">
+                        {% csrf_token %}
+                        
+                        <div class="mb-3">
+                            <label class="form-label small text-muted text-uppercase fw-bold">Nazwa identyfikacyjna</label>
+                            <input type="text" name="title" class="form-control" placeholder="np. Lot_Testowy_01" required>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label small text-muted text-uppercase fw-bold">Plik źródłowy (.CSV)</label>
+                            <input type="file" name="csv_file" class="form-control" accept=".csv" required>
+                            <div class="form-text small text-muted">Akceptowane są wyłącznie czyste logi wyeksportowane z DJI.</div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm">
+                            <i class="bi bi-plus-circle"></i> Przetwórz i dodaj lot
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0 bg-white">
+                <div class="card-header bg-white fw-bold text-secondary py-3 d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-list-task me-2"></i>Zarejestrowane misje dronów</span>
+                    <i class="bi bi-filter-right fs-5 text-muted"></i>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover mb-0 align-middle">
+                        <thead class="table-light text-uppercase text-muted small" style="letter-spacing: 0.5px;">
+                            <tr>
+                                <th scope="col" class="text-center" style="width: 8%;">ID</th>
+                                <th scope="col" class="text-center" style="width: 42%;">Nazwa operacji</th>
+                                <th scope="col" class="text-center" style="width: 30%;">Data dodania</th>
+                                <th scope="col" class="text-center" style="width: 20%;">Akcje</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for flight in flights %}
+                            <tr onclick="window.location='/flights/{{ flight.id }}/';">
+                                <td class="text-center font-monospace text-muted small">{{ flight.id }}</td>
+                                <td>
+                                    <div class="fw-bold text-dark text-truncate-custom">
+                                        {{ flight.title }}
+                                    </div>
+                                </td>
+                                <td class="text-center font-monospace text-secondary small">
+                                    {{ flight.date_uploaded|date:"Y-m-d H:i" }}
+                                </td>
+                                
+                                <td class="text-center">
+                                    <a href="/flights/{{ flight.id }}/" class="btn btn-sm btn-outline-primary me-1" title="Analiza parametrów">
+                                        <i class="bi bi-graph-up"></i>
+                                    </a>
+                                    <a href="/flights/{{ flight.id }}/delete/" class="btn btn-sm btn-outline-danger" title="Usuń z bazy" onclick="return confirm('Czy na pewno chcesz bezpowrotnie usunąć ten log lotu?');">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center py-5 text-muted">
+                                    <i class="bi bi-folder-x display-4 d-block mb-3 text-light"></i>
+                                    Brak logów w bazie danych. Użyj panelu po lewej stronie, aby dodać pierwszy plik.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
